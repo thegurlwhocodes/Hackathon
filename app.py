@@ -409,30 +409,31 @@ def generate_charts(book, pay):
 # STREAMLIT UI 
 
 FILE_SLOTS = {
-    "customers": ("customers_messy.csv",False),
-    "payments": ("payments_messy.csv", False)
-    "bookings": ("bookings_messy.csv",False),
-    "services": ("services.csv", False),   # optional: price range check
+    "customers": "customers_messy.csv",
+    "payments": "payments_messy.csv",
+    "bookings": "bookings_messy.csv",
+    "services": "services.csv",   # optional: sirf bookings ka price range check
 }
+
+
+def read_inputs(mode, uploads, data_dir):
+    # Jo file na mile ya padhi na jaye wo None rahegi.
+    frames, unreadable = {}, []
+    for key, filename in FILE_SLOTS.items():
+        if mode == "Upload CSV files":
+            source = uploads.get(key)
+            frame = load_data(source) if source is not None else None
+            if source is not None and frame is None:
+                unreadable.append(filename)
+        else:
+            frame = load_data(f"{data_dir}{filename}")
+        frames[key] = frame
+    return frames, unreadable
+
 
 def to_csv_bytes(df):
     # DataFrame ko download ke liye CSV bytes mein badalna hai
     return df.to_csv(index=False).encode("utf-8")
-
-def read_inputs(mode, uploads, data_dir):
-    # Dono modes (upload / folder) ke liye files load karna hai
-    # Koi zaroori file na mile to (frames, [missing names]) wapas lana
-    frames, missing = {}, []
-    for key, (filename, required) in FILE_SLOTS.items():
-        if mode == "Upload CSV files":
-            source = uploads.get(key)
-            frame = load_data(source) if source is not None else None
-        else:
-            frame = load_data(f"{data_dir}{filename}")
-        frames[key] = frame
-        if frame is None and required:
-            missing.append(filename)
-    return frames, missing
 
 
 def show_table(df):
