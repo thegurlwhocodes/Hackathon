@@ -436,8 +436,9 @@ def to_csv_bytes(df):
 
 
 def derive_areas(series):
-    # Bookings file na ho to official areas customers file se nikalte hain:
-    # ek jaisi spelling (make_key) ke group mein sab se common spelling official.
+    # Jab bookings file na ho to official areas customers file se nikalte hain:
+    # ek jaisi spelling (make_key) ke group mein sab se zyada use hone wali
+    # spelling ko official maana jata hai.
     s = series.str.strip()
     s = s[s != ""]
     keys = s.map(make_key)
@@ -447,11 +448,12 @@ def derive_areas(series):
             best[key] = s[keys == key].value_counts().index[0]
     return sorted(best.values())
 
-
 def run_selected(cust_raw, pay_raw, book_raw, services, area_text=""):
-    # run_pipeline ki tarah, lekin sirf wahi file clean hoti hai jo maujood ho.
+    # run_pipeline ki tarah hi kaam karta hai, lekin jo file maujood ho sirf
+    # usi ko clean karta hai. Cleaning/validation functions notebook wale hain.
     notes = []
 
+    # Official areas: (1) user ne likhe, (2) bookings file, (3) customers se nikale
     if area_text.strip():
         valid_areas = sorted({a.strip() for a in area_text.split(",") if a.strip()})
         notes.append("Official areas aapki likhi hui list se liye gaye.")
@@ -475,6 +477,7 @@ def run_selected(cust_raw, pay_raw, book_raw, services, area_text=""):
         pay, logs["Payments"] = clean_payments(pay_raw)
         raws["Payments"], cleans["Payments"] = pay_raw, pay
     if book_raw is not None:
+        # Jo file maujood nahi uski jagah khali/neutral table dete hain
         pay_for_book = pay if pay is not None else pd.DataFrame({
             "booking_id": pd.Series(dtype=str),
             "amount_pkr": pd.Series(dtype=float),
@@ -505,7 +508,6 @@ def run_selected(cust_raw, pay_raw, book_raw, services, area_text=""):
             "comparison": pd.DataFrame(comparison).set_index("Dataset").T,
             "breakdown": breakdown, "validation": validation,
             "valid_areas": valid_areas, "notes": notes}
-
 
 def _bar(series, title, xlabel, ylabel, color, horizontal=False):
     fig, ax = plt.subplots(figsize=(8, 5))
