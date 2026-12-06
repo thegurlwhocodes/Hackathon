@@ -1,13 +1,3 @@
-# =====================================================================
-# Sahulat Data Cleaning - Streamlit App
-# FemHack 2026 x Sahulat | AI & DS Basic | Data Cleaning Track
-#
-# Is file mein cleaning ka saara code notebook (SahulatDataCleaning_.ipynb)
-# se bina kisi change ke copy kiya gaya hai. Sirf neeche ka "STREAMLIT UI"
-# hissa naya hai, jo un hi functions ko call karta hai.
-#
-# Run karne ke liye:   streamlit run app.py
-# =====================================================================
 
 import numpy as np
 import pandas as pd
@@ -15,10 +5,6 @@ import matplotlib.pyplot as plt
 from matplotlib import font_manager
 import seaborn as sns
 import streamlit as st
-
-# ---------------------------------------------------------------------
-# NOTEBOOK CODE (unchanged)
-# ---------------------------------------------------------------------
 
 # Payment methods ke official naam
 official_methods= ["Raast", "JazzCash", "Easypaisa", "Card",
@@ -420,10 +406,7 @@ def generate_charts(book, pay):
         f"most used booking channel."})
     return charts
 
-
-# ---------------------------------------------------------------------
-# STREAMLIT UI (naya hissa: sirf upar ke functions ko call karta hai)
-# ---------------------------------------------------------------------
+# STREAMLIT UI 
 
 FILE_SLOTS = {
     "customers": ("customers_messy.csv", True),
@@ -432,15 +415,13 @@ FILE_SLOTS = {
     "services": ("services.csv", False),   # optional: price range check
 }
 
-
 def to_csv_bytes(df):
-    # DataFrame ko download ke liye CSV bytes mein badalta hai
+    # DataFrame ko download ke liye CSV bytes mein badalna hai
     return df.to_csv(index=False).encode("utf-8")
 
-
 def read_inputs(mode, uploads, data_dir):
-    # Dono modes (upload / folder) ke liye files load karta hai.
-    # Koi zaroori file na mile to (frames, [missing names]) wapas aata hai.
+    # Dono modes (upload / folder) ke liye files load karna hai
+    # Koi zaroori file na mile to (frames, [missing names]) wapas lana
     frames, missing = {}, []
     for key, (filename, required) in FILE_SLOTS.items():
         if mode == "Upload CSV files":
@@ -459,16 +440,14 @@ def show_table(df):
 
 
 def main():
-    st.set_page_config(page_title="Sahulat Data Cleaning", page_icon="🧹",
+    st.set_page_config(page_title="Sahulat Data Cleaning", page_icon="o",
                        layout="wide")
-    st.title("🧹 Sahulat Data Cleaning")
-    st.caption("FemHack 2026 × Sahulat · AI & DS Basic · Data Cleaning Track. "
-               "Teen messy files upload karein, clean karein, charts dekhein "
-               "aur cleaned CSV download karein.")
+    st.title(" Sahulat Data Cleaning")
+    st.caption("Upload three messy files, clean the data, view charts, and download the cleaned CSV.")
 
-    # ---------------- Sidebar: input ----------------
+    #Sidebar: input
     st.sidebar.header("1. Data files")
-    mode = st.sidebar.radio("Files kahan se lein?",
+    mode = st.sidebar.radio("Where can I get the files from?",
                             ["Upload CSV files", "Folder path"])
     uploads, data_dir = {}, ""
     if mode == "Upload CSV files":
@@ -478,50 +457,50 @@ def main():
                                                     key=f"up_{key}")
     else:
         data_dir = st.sidebar.text_input(
-            "Folder path (khali = current folder)", value="")
-        st.sidebar.caption("Jaise: data/  (aakhir mein / zaroor lagayein)")
+            "Folder path (leave blank to use the current folder).", value="")
+        st.sidebar.caption("For example: data/ (make sure to include / at the end).")
 
-    run_clicked = st.sidebar.button("▶ Run cleaning", type="primary")
+    run_clicked = st.sidebar.button("Run cleaning", type="primary")
 
-    # ---------------- Run pipeline ----------------
+    #Run pipeline 
     if run_clicked:
         frames, missing = read_inputs(mode, uploads, data_dir)
         if missing:
             st.session_state.pop("results", None)
-            st.error("Yeh zaroori files load nahi hui: "
+            st.error("These required files could not be loaded:"
                      + ", ".join(missing)
-                     + ". File ka naam, path ya khali/corrupt file check karein.")
+                     + ". Please check the file name, file path, or whether the file is empty or corrupted.")
         else:
             try:
-                with st.spinner("Cleaning ho rahi hai..."):
+                with st.spinner("Cleaning in progress..."):
                     st.session_state["results"] = run_pipeline(
                         frames["customers"], frames["payments"],
                         frames["bookings"], frames["services"])
                 st.success("Cleaning Successful!")
             except KeyError as error:
                 st.session_state.pop("results", None)
-                st.error(f"Kisi file mein zaroori column nahi mila: {error}. "
-                         "Sahi file sahi slot mein upload karein.")
+                st.error(f"A required column was not found in one of the files: {error}. "
+                         "Please upload the correct file in the appropriate slot.")
             except Exception as error:
                 st.session_state.pop("results", None)
-                st.error(f"Cleaning ke dauran error aaya: {error}")
+                st.error(f"Error occurred during cleaning!: {error}")
 
     results = st.session_state.get("results")
     if results is None:
-        st.info("Left sidebar se files select karein aur **Run cleaning** dabayein.")
+        st.info("Select the files from the left sidebar and click **Run Cleaning**.")
         return
 
     tabs = st.tabs(["1. Inspect raw data", "2. Cleaning log",
                     "3. Before / After", "4. Validation",
                     "5. Charts", "6. Export"])
 
-    # ---- Tab 1: raw data inspection ----
+    # Tab 1: raw data inspection
     with tabs[0]:
         for name, frame in results["raw"].items():
             st.subheader(f"{name}: {frame.shape[0]:,} rows, {frame.shape[1]} columns")
             show_table(inspect_data(frame))
 
-    # ---- Tab 2: cleaning log + invalid values in raw data ----
+    # Tab 2: cleaning log + invalid values in raw data 
     with tabs[1]:
         for name in results["raw"]:
             st.subheader(name)
@@ -536,7 +515,7 @@ def main():
                                         columns=["Invalid value type (raw data)",
                                                  "Count"]))
 
-    # ---- Tab 3: before / after ----
+    # Tab 3: before / after
     with tabs[2]:
         st.subheader("Before and after comparison")
         show_table(results["comparison"])
@@ -545,14 +524,14 @@ def main():
             with st.expander(f"{name} (cleaned) - pehli 50 rows"):
                 show_table(frame.head(50))
 
-    # ---- Tab 4: validation ----
+    #  Tab 4: validation
     with tabs[3]:
         for name, table in results["validation"].items():
             passed = int((table["Result"] == "Pass").sum())
             st.subheader(f"{name}: {passed} of {len(table)} checks passed")
             show_table(table)
 
-    # ---- Tab 5: charts ----
+    #  Tab 5: charts 
     with tabs[4]:
         try:
             charts = generate_charts(results["clean"]["Bookings"],
@@ -563,11 +542,11 @@ def main():
                 st.info("Insight: " + chart["insight"])
                 plt.close(chart["fig"])
         except Exception as error:
-            st.error(f"Charts nahi ban sake: {error}")
+            st.error(f"Unable to generate charts: {error}")
 
-    # ---- Tab 6: export ----
+    # Tab 6: export
     with tabs[5]:
-        st.subheader("Cleaned files download karein")
+        st.subheader("Download the cleaned files.")
         for name, frame in results["clean"].items():
             st.download_button(f"⬇ {name.lower()}_cleaned.csv",
                                data=to_csv_bytes(frame),
@@ -579,11 +558,11 @@ def main():
                            mime="text/csv", key="dl_summary")
 
         st.divider()
-        st.markdown("**Ya server ke folder mein save karein** "
-                    "(notebook wali `export_cleaned_data`)")
-        folder = st.text_input("Save folder (khali = current folder)",
+        st.markdown("**Or save them in the server folder**"
+                    "(the notebook's `export_cleaned_data` folder)")
+        folder = st.text_input("Save folder (leave blank to use the current folder).",
                                value="", key="save_folder")
-        if st.button("💾 Save to folder"):
+        if st.button("Save to folder"):
             if export_cleaned_data(results, folder):
                 st.success("Files have been saved successfully.")
             else:
