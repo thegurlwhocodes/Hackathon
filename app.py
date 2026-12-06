@@ -409,9 +409,9 @@ def generate_charts(book, pay):
 # STREAMLIT UI 
 
 FILE_SLOTS = {
-    "customers": ("customers_messy.csv"),
-    "payments": ("payments_messy.csv")
-    "bookings": ("bookings_messy.csv"),
+    "customers": ("customers_messy.csv",False),
+    "payments": ("payments_messy.csv", False)
+    "bookings": ("bookings_messy.csv",False),
     "services": ("services.csv", False),   # optional: price range check
 }
 
