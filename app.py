@@ -436,6 +436,185 @@ def to_csv_bytes(df):
     return df.to_csv(index=False).encode("utf-8")
 
 
+def derive_areas(series):
+    # Bookings file na ho to official areas customers file se nikalte hain:
+    # ek jaisi spelling (make_key) ke group mein sab se common spelling official.
+    s = series.str.strip()
+    s = s[s != ""]
+    keys = s.map(make_key)
+    best = {}
+    for key in keys.unique():
+        if key:
+            best[key] = s[keys == key].value_counts().index[0]
+    return sorted(best.values())
+
+
+def run_selected(cust_raw, pay_raw, book_raw, services, area_text=""):
+    # run_pipeline ki tarah, lekin sirf wahi file clean hoti hai jo maujood ho.
+    notes = []
+
+    if area_text.strip():
+        valid_areas = sorted({a.strip() for a in area_text.split(",") if a.strip()})
+        notes.append("Official areas aapki likhi hui list se liye gaye.")
+    elif book_raw is not None:
+        valid_areas = sorted(book_raw["area"].str.strip().unique())
+    elif cust_raw is not None:
+        valid_areas = derive_areas(cust_raw["area"])
+        notes.append("Bookings file nahi hai, isliye official areas customers file "
+                     "ki sab se common spelling se nikale gaye. Zyada sahi result "
+                     "ke liye sidebar mein official areas khud likh dein.")
+    else:
+        valid_areas = []
+
+    raws, cleans, logs = {}, {}, {}
+    cust = pay = book = None
+
+    if cust_raw is not None:
+        cust, logs["Customers"] = clean_customers(cust_raw, valid_areas)
+        raws["Customers"], cleans["Customers"] = cust_raw, cust
+    if pay_raw is not None:
+        pay, logs["Payments"] = clean_payments(pay_raw)
+        raws["Payments"], cleans["Payments"] = pay_raw, pay
+    if book_raw is not None:
+        pay_for_book = pay if pay is not None else pd.DataFrame({
+            "booking_id": pd.Series(dtype=str),
+            "amount_pkr": pd.Series(dtype=float),
+            "is_flagged_fraud": pd.Series(dtype="Int64")})
+        cust_for_book = cust if cust is not None else pd.DataFrame(
+            {"customer_id": book_raw["customer_id"].str.strip()})
+        book, logs["Bookings"] = clean_bookings(book_raw, pay_for_book,
+                                                cust_for_book, services)
+        if cust is None:
+            logs["Bookings"].pop("orphan_booking_rows", None)
+            book = book.drop(columns=["customer_found"])
+            notes.append("Customers file nahi hai, isliye bookings ka customer match check skip hua.")
+        if pay is None:
+            notes.append("Payments file nahi hai, isliye galat prices payment se recover nahi ho sake.")
+        raws["Bookings"], cleans["Bookings"] = book_raw, book
+
+    comparison, breakdown, validation = [], {}, {}
+    booking_ids = set(book["booking_id"]) if book is not None else None
+    for name in raws:
+        total, parts = count_invalid(name, raws[name], valid_areas)
+        breakdown[name] = parts
+        comparison.append(compare_data(name, raws[name], cleans[name], total))
+        validation[name] = validate_data(
+            name, cleans[name], valid_areas,
+            booking_ids=booking_ids, services=services)
+
+    return {"raw": raws, "clean": cleans, "logs": logs,
+            "comparison": pd.DataFrame(comparison).set_index("Dataset").T,
+            "breakdown": breakdown, "validation": validation,
+            "valid_areas": valid_areas, "notes": notes}
+
+
+def _bar(series, title, xlabel, ylabel, color, horizontal=False):
+    fig, ax = plt.subplots(figsize=(8, 5))
+    labels = series.index.astype(str)
+    if horizontal:
+        sns.barplot(x=series.values, y=labels, color=color, ax=ax)
+    else:
+        sns.barplot(x=labels, y=series.values, color=color, ax=ax)
+        ax.tick_params(axis="x", rotation=20)
+    ax.set_title(title)
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel(ylabel)
+    ax.bar_label(ax.containers[0], fmt="%g", fontsize=9, padding=2)
+    fig.tight_layout()
+    return fig
+
+
+def customer_charts(cust):
+    out = []
+    counts = cust["area"].value_counts()
+    if len(counts):
+        out.append(("Customers", "Customers by area",
+                    _bar(counts, "Number of Customers by Area", "Number of customers",
+                         "Area", navy, horizontal=True),
+                    f"{counts.index[0]} has the most customers ({counts.iloc[0]:,}) "
+                    f"and {counts.index[-1]} the fewest ({counts.iloc[-1]:,})."))
+    months = cust["signup_date"].dropna().dt.to_period("M").value_counts().sort_index()
+    if len(months):
+        out.append(("Customers", "Signups per month",
+                    _bar(months, "Customer Signups per Month", "Month",
+                         "Number of signups", blue),
+                    f"Signups peak in {months.idxmax()} with {months.max():,} new customers."))
+    email = pd.Series({"Email available": int(cust["email"].notna().sum()),
+                       "Email missing": int(cust["email"].isna().sum())})
+    share = email["Email available"] / max(email.sum(), 1) * 100
+    out.append(("Customers", "Email availability",
+                _bar(email, "Customers With and Without Email", "", "Number of customers", grey),
+                f"{share:.1f}% of customers have an email address on file."))
+    return out
+
+
+def payment_charts(pay):
+    out = []
+    normal = pay[pay["is_flagged_fraud"] == 0]
+    avg = normal.groupby("method")["amount_pkr"].mean().sort_values(ascending=False)
+    if len(avg):
+        out.append(("Payments", "Average amount by method",
+                    _bar(avg, "Average Payment Amount by Payment Method",
+                         "Payment method", "Average amount (PKR)", blue),
+                    f"Average payments range from PKR {avg.iloc[-1]:,.0f} ({avg.index[-1]}) "
+                    f"to PKR {avg.iloc[0]:,.0f} ({avg.index[0]}); fraud-flagged payments are excluded."))
+    by_method = pay["method"].value_counts()
+    if len(by_method):
+        out.append(("Payments", "Payments by method",
+                    _bar(by_method, "Number of Payments by Method", "Payment method",
+                         "Number of payments", navy),
+                    f"{by_method.index[0]} is the most used payment method ({by_method.iloc[0]:,} payments)."))
+    flag = pay["is_flagged_fraud"].map({0: "Normal", 1: "Flagged as fraud"}).value_counts()
+    if len(flag):
+        total = int(flag.sum())
+        out.append(("Payments", "Fraud flags",
+                    _bar(flag, "Normal vs Fraud-Flagged Payments", "", "Number of payments", grey),
+                    f"{flag.get('Flagged as fraud', 0) / total * 100:.1f}% of payments are flagged as fraud."))
+    return out
+
+
+def booking_charts(book):
+    out = []
+    counts = book["area"].value_counts()
+    if len(counts):
+        out.append(("Bookings", "Bookings by area",
+                    _bar(counts, "Number of Bookings by Area", "Number of bookings",
+                         "Area", navy, horizontal=True),
+                    f"{counts.index[0]} has the most bookings ({counts.iloc[0]:,}) "
+                    f"and {counts.index[-1]} the fewest ({counts.iloc[-1]:,})."))
+    status = book["status"].value_counts()
+    status = status.reindex([s for s in official_stauses if s in status.index])
+    if len(status):
+        share = (book["status"] == "Completed").mean() * 100
+        out.append(("Bookings", "Bookings by status",
+                    _bar(status, "Number of Bookings by Status", "Booking status",
+                         "Number of bookings", blue),
+                    f"{share:.1f}% of bookings are Completed."))
+    channel = book["channel"].value_counts()
+    if len(channel):
+        out.append(("Bookings", "Bookings by channel",
+                    _bar(channel, "Number of Bookings by Channel", "Channel",
+                         "Number of bookings", grey),
+                    f"{channel.index[0]} is the most used booking channel ({channel.iloc[0]:,} bookings)."))
+    return out
+
+
+def build_charts(results):
+    # Bookings + Payments dono hon to notebook ke 3 charts, warna jo file ho uske.
+    apply_chart_style()
+    clean, out = results["clean"], []
+    if "Bookings" in clean and "Payments" in clean:
+        for c in generate_charts(clean["Bookings"], clean["Payments"]):
+            out.append(("Bookings & Payments", c["title"], c["fig"], c["insight"]))
+    else:
+        if "Bookings" in clean:
+            out += booking_charts(clean["Bookings"])
+        if "Payments" in clean:
+            out += payment_charts(clean["Payments"])
+    if "Customers" in clean:
+        out += customer_charts(clean["Customers"])
+    return out
+
 def show_table(df):
     st.dataframe(df, use_container_width=True)
 
