@@ -407,7 +407,6 @@ def generate_charts(book, pay):
     return charts
 
 # STREAMLIT UI 
-
 FILE_SLOTS = {
     "customers": "customers_messy.csv",
     "payments": "payments_messy.csv",
@@ -417,6 +416,7 @@ FILE_SLOTS = {
 
 
 def read_inputs(mode, uploads, data_dir):
+    # Dono modes (upload / folder) ke liye files load karta hai.
     # Jo file na mile ya padhi na jaye wo None rahegi.
     frames, unreadable = {}, []
     for key, filename in FILE_SLOTS.items():
@@ -429,7 +429,6 @@ def read_inputs(mode, uploads, data_dir):
             frame = load_data(f"{data_dir}{filename}")
         frames[key] = frame
     return frames, unreadable
-
 
 def to_csv_bytes(df):
     # DataFrame ko download ke liye CSV bytes mein badalna hai
