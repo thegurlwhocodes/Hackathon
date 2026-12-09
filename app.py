@@ -196,11 +196,11 @@ def inspect_data(df):
 def count_invalid(name, raw, valid_areas):
     if name == "Customers":
         parts = {"Area not in official spelling":
-                 int((raw["area"].isin(valid_areas)).sum()),
+                 int((~raw["area"].isin(valid_areas)).sum()),
                  "City not 'Karachi'": int((raw["city"] != "Karachi").sum())}
     elif name == "Payments":
         parts = {"Method not in official spelling":
-                 int((raw["method"].isin(official_methods)).sum()),
+                 int((~raw["method"].isin(official_methods)).sum()),
                  "Amount stored as text":
                  int(raw["amount_pkr"].str.contains("[A-Za-z]").sum())}
     else:
@@ -226,7 +226,7 @@ def validate_data(name, df, valid_areas, booking_ids=None, services=None):
     add(f"{id_col} is unique", df[id_col].is_unique)
 
     if name == "Customers":
-        bad = int((df["area"].isin(valid_areas)).sum())
+        bad = int((~df["area"].isin(valid_areas)).sum())
         add("All areas are official names", bad == 0, f"{bad} invalid")
         add("City is only Karachi", set(df["city"]) == {"Karachi"})
         add("signup_date is a valid date", df["signup_date"].notna().all())
