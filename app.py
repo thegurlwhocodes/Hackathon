@@ -344,7 +344,7 @@ def export_cleaned_data(results, folder=""):
             f"{folder}cleaning_summary_report.csv", index=False)
         return True
     except OSError as error:
-        print(f"ERROR: files save nahi hui: {error}")
+        print(f"ERROR: The files weren't saved: {error}")
         return False
 
 
@@ -364,7 +364,7 @@ def apply_chart_style():
 
 
 def generate_charts(book, pay):
-    """3 charts aur har chart ka ek jumla insight return karta hai."""
+    # 3 charts aur har chart ka aik sentence insight return karta hai
     apply_chart_style()
     charts = []
 
@@ -455,7 +455,7 @@ def show_table(df):
     st.dataframe(df, use_container_width=True)
 
 def main():
-    st.set_page_config(page_title="Sahulat Data Cleaning", page_icon="o",
+    st.set_page_config(page_title="Sahulat Data Cleaning", page_icon="🧹",
                        layout="wide")
     st.title(" Sahulat Data Cleaning")
     st.caption("Upload one or more messy files, clean the data, view charts, and download the cleaned CSV.")
@@ -541,7 +541,7 @@ def main():
         show_table(results["comparison"])
         st.markdown("**Cleaned data preview**")
         for name, frame in results["clean"].items():
-            with st.expander(f"{name} (cleaned) - pehli 50 rows"):
+            with st.expander(f"{name} (cleaned) - First 50 rows"):
                 show_table(frame.head(50))
 
     #  Tab 4: validation
