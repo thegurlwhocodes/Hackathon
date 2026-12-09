@@ -1,4 +1,3 @@
-
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -20,7 +19,6 @@ font_stack= ["Aptos", "Segoe UI", "Calibri", "Arial", "DejaVu Sans"]
 # Charts ke colours (navy aur blue shades)
 navy,blue,grey = "#1F3A5F", "#4A78A8", "#8FA3B8"
 
-
 def load_data(path):
 # CSV file padhta hai (path ya upload ki hui file).
 # Har column ko text (str) ki tarah use krne ke liyee hain taake kuch bhii change na ho ske, if we cant found file then yeh none return karega
@@ -35,7 +33,6 @@ def load_data(path):
     except Exception as error:
         print(f"ERROR: {path} can't read: {error}")
     return None
-
 
 def detect_duplicates(df):
 # duplicated rows ka sum
@@ -75,7 +72,6 @@ def text_to_number(series):
     cleaned = series.str.replace(r"[^0-9.\-]", "", regex=True)
     return pd.to_numeric(cleaned, errors="coerce")
 
-
 def clean_customers(raw, valid_areas):
     df = raw.copy()          # copy file isliyee banayii hai take original data change nhi ho
     log = {}
@@ -102,7 +98,7 @@ def clean_customers(raw, valid_areas):
     log["duplicates_removed"] = detect_duplicates(df)
     df = df.drop_duplicates().reset_index(drop=True)
     return df, log
-
+  
 def clean_payments(raw):
     df = raw.copy()
     log = {}
@@ -188,7 +184,6 @@ def clean_bookings(raw, clean_pay, clean_cust, services=None):
         log["orphan_booking_rows"] = int((~df["customer_found"]).sum())
     return df, log
 
-
 # inspect krn all colums ke dikhane ke liye ke kitne cells khali hain or kitni value different hain
 def inspect_data(df):
     blanks = df.apply(lambda col: col.str.strip() == "").sum()
@@ -196,7 +191,6 @@ def inspect_data(df):
                          "Blank cells": blanks.values,
                          "Unique values": df.nunique().values,
                          "Example": [df[c].iloc[0] for c in df.columns]})
-
 
 # raw data mai wrong values count  krna
 def count_invalid(name, raw, valid_areas):
@@ -430,7 +424,7 @@ def generate_charts(book, pay):
 # STREAMLIT UI 
 
 FILE_SLOTS = {
-    # Sab files optional hain (kam az kam aik file honi chahiye)
+    # Sab files optional hain (atleast aik file honi chhayehh)
     "customers": ("customers_messy.csv", False),
     "payments": ("payments_messy.csv", False),
     "bookings": ("bookings_messy.csv", False),
@@ -457,10 +451,8 @@ def read_inputs(mode, uploads, data_dir):
         frames[key] = frame
     return frames, missing
 
-
 def show_table(df):
     st.dataframe(df, use_container_width=True)
-
 
 def main():
     st.set_page_config(page_title="Sahulat Data Cleaning", page_icon="o",
@@ -598,7 +590,6 @@ def main():
                 st.success("Files have been saved successfully.")
             else:
                 st.error("An error occurred during export.")
-
 
 if __name__ == "__main__":
     main()
